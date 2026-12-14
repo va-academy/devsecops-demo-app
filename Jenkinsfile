@@ -7,7 +7,7 @@ pipeline {
     }
 
     environment {
-        IMAGE_NAME = 'YOUR_DOCKERHUB_USERNAME/devsecops-demo-app'
+        IMAGE_NAME = 'vaacademy/devsecops-demo-app'
         K8S_NAMESPACE = 'devsecops'
         K8S_DEPLOYMENT = 'devsecops-demo-app'
         K8S_CONTAINER = 'devsecops-demo-app'
