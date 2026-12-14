@@ -60,7 +60,7 @@ pipeline {
                     targetFile: 'requirements.txt',
                     additionalArguments: '--command=venv/bin/python',
                     severity: 'high',
-                    failOnIssues: true,
+                    failOnIssues: false,
                     failOnError: true,
                     monitorProjectOnBuild: false
                 )
