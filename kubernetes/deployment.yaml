@@ -27,7 +27,7 @@ spec:
 
       containers:
         - name: devsecops-demo-app
-          image: vyomanant/devsecops-demo-app:23
+          image: vaacademy/devsecops-demo-app:24
           imagePullPolicy: Always
 
           ports:
