@@ -6,3 +6,15 @@ __pycache__/
 *.pem
 *.key
 gitleaks-report.json
+
+# Kubernetes authentication files
+jenkins-kubeconfig
+kubernetes-kubeconfig
+*.kubeconfig
+.kube/
+cluster-ca.crt
+
+# Sensitive files
+*.pem
+*.key
+.env
