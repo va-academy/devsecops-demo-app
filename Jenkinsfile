@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     environment {
-        IMAGE_NAME = 'devsecops-demo-app'
+        IMAGE_NAME = 'vaacademy/devsecops-demo-app'
         CONTAINER_NAME = 'devsecops-demo-app'
     }
 
@@ -47,7 +47,7 @@ pipeline {
         stage('SonarQube Quality Gate') {
             steps {
                 timeout(time: 10, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: false
+                    waitForQualityGate abortPipeline: true
                 }
             }
         }
@@ -60,7 +60,7 @@ pipeline {
                     targetFile: 'requirements.txt',
                     additionalArguments: '--command=venv/bin/python',
                     severity: 'high',
-                    failOnIssues: false,
+                    failOnIssues: true,
                     failOnError: true,
                     monitorProjectOnBuild: false
                 )
@@ -81,7 +81,30 @@ pipeline {
 
         stage('Trivy Image Gate') {
             steps {
-                sh 'trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 0 ${IMAGE_NAME}:${BUILD_NUMBER}'
+                sh 'trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 ${IMAGE_NAME}:${BUILD_NUMBER}'
+            }
+        }
+
+        stage('Push Image to Docker Hub') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKERHUB_USER',
+                        passwordVariable: 'DOCKERHUB_TOKEN'
+                    )
+                ]) {
+                    sh 'echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin'
+                    sh 'docker push ${IMAGE_NAME}:${BUILD_NUMBER}'
+                    sh 'docker logout'
+                }
+            }
+        }
+
+        stage('Pull Published Image') {
+            steps {
+                sh 'docker image rm ${IMAGE_NAME}:${BUILD_NUMBER}'
+                sh 'docker pull ${IMAGE_NAME}:${BUILD_NUMBER}'
             }
         }
 
@@ -97,6 +120,12 @@ pipeline {
                 sh 'sleep 5'
                 sh 'curl -f http://localhost:5000/health'
             }
+        }
+    }
+
+    post {
+        always {
+            deleteDir()
         }
     }
 }
