@@ -1,8 +1,10 @@
 apiVersion: apps/v1
 kind: Deployment
+
 metadata:
   name: devsecops-demo-app
   namespace: devsecops
+
 spec:
   replicas: 2
 
@@ -20,21 +22,22 @@ spec:
 
       securityContext:
         runAsNonRoot: true
-        runAsUser: 999
-        runAsGroup: 999
+        runAsUser: 10001
+        runAsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
 
       containers:
         - name: devsecops-demo-app
-          image: vaacademy/devsecops-demo-app:24
-          imagePullPolicy: Always
+          image: YOUR_DOCKERHUB_USERNAME/devsecops-demo-app:23
+          imagePullPolicy: IfNotPresent
 
           ports:
             - containerPort: 5000
 
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop:
                 - ALL
@@ -43,9 +46,12 @@ spec:
             requests:
               cpu: "100m"
               memory: "128Mi"
+              ephemeral-storage: "128Mi"
+
             limits:
               cpu: "250m"
               memory: "256Mi"
+              ephemeral-storage: "512Mi"
 
           readinessProbe:
             httpGet:
