@@ -1,9 +1,16 @@
 pipeline {
     agent any
 
+    options {
+        disableConcurrentBuilds()
+        skipDefaultCheckout()
+    }
+
     environment {
-        IMAGE_NAME = 'vaacademy/devsecops-demo-app'
-        CONTAINER_NAME = 'devsecops-demo-app'
+        IMAGE_NAME = 'YOUR_DOCKERHUB_USERNAME/devsecops-demo-app'
+        K8S_NAMESPACE = 'devsecops'
+        K8S_DEPLOYMENT = 'devsecops-demo-app'
+        K8S_CONTAINER = 'devsecops-demo-app'
     }
 
     stages {
@@ -37,6 +44,7 @@ pipeline {
             steps {
                 script {
                     def scannerHome = tool 'SonarScanner'
+
                     withSonarQubeEnv('SonarQube') {
                         sh "${scannerHome}/bin/sonar-scanner"
                     }
@@ -75,13 +83,16 @@ pipeline {
 
         stage('Verify Non-Root Container') {
             steps {
-                sh 'docker run --rm ${IMAGE_NAME}:${BUILD_NUMBER} id -u | grep -vq "^0$"'
+                sh '''
+                    CONTAINER_UID=$(docker run --rm ${IMAGE_NAME}:${BUILD_NUMBER} id -u)
+                    test "$CONTAINER_UID" -gt 0
+                '''
             }
         }
 
         stage('Trivy Image Gate') {
             steps {
-                sh 'trivy image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 ${IMAGE_NAME}:${BUILD_NUMBER}'
+                sh 'trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 ${IMAGE_NAME}:${BUILD_NUMBER}'
             }
         }
 
@@ -95,8 +106,12 @@ pipeline {
                     )
                 ]) {
                     sh 'echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin'
-                    sh 'docker push ${IMAGE_NAME}:${BUILD_NUMBER}'
-                    sh 'docker logout'
+
+                    try {
+                        sh 'docker push ${IMAGE_NAME}:${BUILD_NUMBER}'
+                    } finally {
+                        sh 'docker logout'
+                    }
                 }
             }
         }
@@ -108,22 +123,66 @@ pipeline {
             }
         }
 
-        stage('Deploy Container') {
+        stage('Prepare Kubernetes Manifest') {
             steps {
-                sh 'docker rm -f ${CONTAINER_NAME} || true'
-                sh 'docker run -d --name ${CONTAINER_NAME} -p 5000:5000 ${IMAGE_NAME}:${BUILD_NUMBER}'
+                sh '''
+                    kubectl set image \
+                      -f kubernetes/deployment.yaml \
+                      ${K8S_CONTAINER}=${IMAGE_NAME}:${BUILD_NUMBER} \
+                      --local -o yaml > deployment-release.yaml
+                '''
             }
         }
 
-        stage('Verify Deployment') {
+        stage('Deploy to Kubernetes') {
             steps {
-                sh 'sleep 5'
-                sh 'curl -f http://localhost:5000/health'
+                withCredentials([
+                    file(
+                        credentialsId: 'kubernetes-kubeconfig',
+                        variable: 'KUBECONFIG'
+                    )
+                ]) {
+                    sh '''
+                        kubectl apply -f deployment-release.yaml
+
+                        kubectl apply -f kubernetes/service.yaml
+
+                        kubectl rollout status deployment/${K8S_DEPLOYMENT} \
+                          -n ${K8S_NAMESPACE} \
+                          --timeout=300s
+                    '''
+                }
+            }
+        }
+
+        stage('Verify Kubernetes Deployment') {
+            steps {
+                withCredentials([
+                    file(
+                        credentialsId: 'kubernetes-kubeconfig',
+                        variable: 'KUBECONFIG'
+                    )
+                ]) {
+                    sh '''
+                        kubectl get deployments -n ${K8S_NAMESPACE}
+                        kubectl get pods -n ${K8S_NAMESPACE}
+                        kubectl get svc -n ${K8S_NAMESPACE}
+                    '''
+                }
             }
         }
     }
 
     post {
+        success {
+            echo 'DevSecOps pipeline completed successfully.'
+            echo 'Security-approved application deployed to Kubernetes.'
+        }
+
+        failure {
+            echo 'Pipeline failed. Review the failed stage.'
+        }
+
         always {
             deleteDir()
         }
