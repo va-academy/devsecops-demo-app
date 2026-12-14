@@ -14,6 +14,12 @@ pipeline {
             }
         }
 
+        stage('Gitleaks Secret Scan') {
+            steps {
+                sh 'gitleaks git -v --exit-code 0 .'
+            }
+        }
+
         stage('Install Dependencies') {
             steps {
                 sh 'python3 -m venv venv'
@@ -55,6 +61,12 @@ pipeline {
         stage('Build Docker Image') {
             steps {
                 sh 'docker build -t ${IMAGE_NAME}:${BUILD_NUMBER} .'
+            }
+        }
+
+        stage('Verify Non-Root Container') {
+            steps {
+                sh 'docker run --rm ${IMAGE_NAME}:${BUILD_NUMBER} id -u | grep -vq "^0$"'
             }
         }
 
