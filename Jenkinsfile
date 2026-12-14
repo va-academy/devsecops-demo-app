@@ -107,10 +107,12 @@ pipeline {
                 ]) {
                     sh 'echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin'
 
-                    try {
-                        sh 'docker push ${IMAGE_NAME}:${BUILD_NUMBER}'
-                    } finally {
-                        sh 'docker logout'
+                    script {
+                        try {
+                            sh 'docker push ${IMAGE_NAME}:${BUILD_NUMBER}'
+                        } finally {
+                            sh 'docker logout'
+                        }
                     }
                 }
             }
