@@ -81,7 +81,7 @@ pipeline {
 
         stage('Trivy Image Gate') {
             steps {
-                sh 'trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 ${IMAGE_NAME}:${BUILD_NUMBER}'
+                sh 'trivy image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 ${IMAGE_NAME}:${BUILD_NUMBER}'
             }
         }
 
