@@ -29,7 +29,7 @@ spec:
 
       containers:
         - name: devsecops-demo-app
-          image: YOUR_DOCKERHUB_USERNAME/devsecops-demo-app:23
+          image: vaacademy/devsecops-demo-app:33
           imagePullPolicy: IfNotPresent
 
           ports:
@@ -66,3 +66,4 @@ spec:
               port: 5000
             initialDelaySeconds: 10
             periodSeconds: 15
+
