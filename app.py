@@ -4,7 +4,7 @@ app = Flask(__name__)
 
 @app.route("/")
 def home():
-    return "Vyomanant Academy DevSecOps Demo App, we have set the end to end cicd pipline and its successfully Deployed\n"
+    return "Vyomanant Academy DevSecOps Demo App, successfully Deployed\n"
 
 @app.route("/health")
 def health():
